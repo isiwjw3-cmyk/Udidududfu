@@ -1,0 +1,1129 @@
+-- FFH4X Hub (4K Ultra Realistic Visual Mode v42 + Calculator)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+local function getCamera()
+	return Workspace.CurrentCamera
+end
+
+local existingGui = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("FFH4X_GUI")
+if existingGui then
+	existingGui:Destroy()
+end
+
+local State = {
+	Fly = false,
+	SpeedEnabled = false,
+	SpeedValue = 50,
+	JumpEnabled = false,
+	JumpValue = 100,
+	InfJump = false,
+	UnlimitedZoom = false,
+	Noclip = false,
+	AntiFling = false,
+	MorphTiger = false,
+	MorphBird = false,
+	MorphSnake = false,
+	MorphDragon = false,
+	MorphPhoenix = false,
+	DragonScale = 120,
+	DragonFireActive = false,
+	DragonFireRange = 180,
+	IsTransforming = false,
+	HoverCFrame = nil,
+	VisualShadow = false,
+	VisualSunlight = false,
+	VisualFog = false,
+	VisualRealistic4K = false,
+	CalculatorOpen = false,
+}
+
+local MorphFolder = Instance.new("Folder")
+MorphFolder.Name = "FFH4X_Morphs"
+MorphFolder.Parent = Workspace
+
+local SavedLighting = {}
+
+local function getChar()
+	return player.Character
+end
+
+local function getHumanoid(char)
+	return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRoot(char)
+	return char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+end
+
+--------------------------------------------------
+-- สร้าง GUI (FFH4X) + เอฟเฟคเบลอ + ประกอบขอบ 4 มุม + เสียงติ๊ง + ขยายจากจุดกลางจอ
+--------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FFH4X_GUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+local FINAL_TOGGLE_POS = UDim2.new(0, 12, 0.5, -19)
+local FINAL_TOGGLE_SIZE = UDim2.new(0, 110, 0, 38)
+local FINAL_MAIN_SIZE = UDim2.new(0, 430, 0, 340)
+local FINAL_MAIN_POS = UDim2.new(0.5, -215, 0.5, -170)
+
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleBtn"
+ToggleBtn.Size = FINAL_TOGGLE_SIZE
+ToggleBtn.Position = UDim2.new(0.5, -55, 0.5, -19)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 115, 20)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 15
+ToggleBtn.Text = "FFH4X [OFF]"
+ToggleBtn.Visible = false
+ToggleBtn.Active = true
+ToggleBtn.Draggable = true
+ToggleBtn.Parent = ScreenGui
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
+local ToggleStroke = Instance.new("UIStroke", ToggleBtn)
+ToggleStroke.Color = Color3.fromRGB(255, 115, 20)
+ToggleStroke.Thickness = 1.5
+
+local DragonFireBtn = Instance.new("TextButton")
+DragonFireBtn.Name = "DragonFireCircleBtn"
+DragonFireBtn.Size = UDim2.new(0, 62, 0, 62)
+DragonFireBtn.Position = UDim2.new(1, -86, 0.58, -31)
+DragonFireBtn.BackgroundColor3 = Color3.fromRGB(32, 18, 14)
+DragonFireBtn.TextColor3 = Color3.fromRGB(255, 210, 90)
+DragonFireBtn.Font = Enum.Font.GothamBlack
+DragonFireBtn.TextSize = 26
+DragonFireBtn.Text = "🔥"
+DragonFireBtn.Visible = false
+DragonFireBtn.Active = true
+DragonFireBtn.Draggable = true
+DragonFireBtn.ZIndex = 15
+DragonFireBtn.Parent = ScreenGui
+Instance.new("UICorner", DragonFireBtn).CornerRadius = UDim.new(1, 0)
+
+local DragonFireStroke = Instance.new("UIStroke", DragonFireBtn)
+DragonFireStroke.Color = Color3.fromRGB(255, 115, 20)
+DragonFireStroke.Thickness = 2.4
+
+local function updateDragonFireBtnVisual()
+	if State.DragonFireActive then
+		DragonFireBtn.BackgroundColor3 = Color3.fromRGB(255, 95, 15)
+		DragonFireBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		DragonFireStroke.Color = Color3.fromRGB(255, 235, 110)
+	else
+		DragonFireBtn.BackgroundColor3 = Color3.fromRGB(32, 18, 14)
+		DragonFireBtn.TextColor3 = Color3.fromRGB(255, 210, 90)
+		DragonFireStroke.Color = Color3.fromRGB(255, 115, 20)
+	end
+end
+
+local function setDragonFireButtonVisible(vis)
+	DragonFireBtn.Visible = vis and true or false
+	if not vis then
+		State.DragonFireActive = false
+		updateDragonFireBtnVisual()
+	end
+end
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 10, 0, 10)
+MainFrame.Position = UDim2.new(0.5, -5, 0.5, -5)
+MainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Visible = false
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.fromRGB(255, 115, 20)
+MainStroke.Thickness = 1.5
+
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 42)
+TopBar.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -80, 1, 0)
+TitleLabel.Position = UDim2.new(0, 14, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "⚡ FFH4X | DELTA HUB"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 130, 30)
+TitleLabel.Font = Enum.Font.GothamBlack
+TitleLabel.TextSize = 16
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = TopBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -38, 0, 6)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 14
+CloseBtn.Text = "X"
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, -20, 0, 34)
+TabBar.Position = UDim2.new(0, 10, 0, 48)
+TabBar.BackgroundTransparency = 1
+TabBar.Parent = MainFrame
+
+local TabGeneralBtn = Instance.new("TextButton")
+TabGeneralBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabGeneralBtn.Position = UDim2.new(0, 0, 0, 0)
+TabGeneralBtn.BackgroundColor3 = Color3.fromRGB(255, 115, 20)
+TabGeneralBtn.TextColor3 = Color3.fromRGB(15, 15, 15)
+TabGeneralBtn.Font = Enum.Font.GothamBold
+TabGeneralBtn.TextSize = 11
+TabGeneralBtn.Text = "สคริปรวม"
+TabGeneralBtn.Parent = TabBar
+Instance.new("UICorner", TabGeneralBtn).CornerRadius = UDim.new(0, 7)
+
+local TabMorphBtn = Instance.new("TextButton")
+TabMorphBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabMorphBtn.Position = UDim2.new(0.255, 0, 0, 0)
+TabMorphBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+TabMorphBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TabMorphBtn.Font = Enum.Font.GothamBold
+TabMorphBtn.TextSize = 11
+TabMorphBtn.Text = "แปลงร่าง"
+TabMorphBtn.Parent = TabBar
+Instance.new("UICorner", TabMorphBtn).CornerRadius = UDim.new(0, 7)
+
+local TabVisualBtn = Instance.new("TextButton")
+TabVisualBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabVisualBtn.Position = UDim2.new(0.51, 0, 0, 0)
+TabVisualBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+TabVisualBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TabVisualBtn.Font = Enum.Font.GothamBold
+TabVisualBtn.TextSize = 11
+TabVisualBtn.Text = "ภาพสวย"
+TabVisualBtn.Parent = TabBar
+Instance.new("UICorner", TabVisualBtn).CornerRadius = UDim.new(0, 7)
+
+local TabFlingBtn = Instance.new("TextButton")
+TabFlingBtn.Size = UDim2.new(0.235, 0, 1, 0)
+TabFlingBtn.Position = UDim2.new(0.765, 0, 0, 0)
+TabFlingBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+TabFlingBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+TabFlingBtn.Font = Enum.Font.GothamBold
+TabFlingBtn.TextSize = 11
+TabFlingBtn.Text = "ฟริ้นคน"
+TabFlingBtn.Parent = TabBar
+Instance.new("UICorner", TabFlingBtn).CornerRadius = UDim.new(0, 7)
+
+local function createPage(name)
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name
+	page.Size = UDim2.new(1, -20, 1, -94)
+	page.Position = UDim2.new(0, 10, 0, 88)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 5
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.Visible = false
+	page.Parent = MainFrame
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = page
+	return page
+end
+
+local PageGeneral = createPage("GeneralPage")
+local PageMorph = createPage("MorphPage")
+local PageVisual = createPage("VisualPage")
+local PageFling = createPage("FlingPage")
+PageGeneral.Visible = true
+
+local function playWhooshEffect(isClosing)
+	pcall(function()
+		local whoosh = Instance.new("Sound")
+		whoosh.Name = isClosing and "FFH4X_CloseWhooshSFX" or "FFH4X_OpenWhooshSFX"
+		whoosh.SoundId = "rbxassetid://9114221580"
+		whoosh.Volume = 2.6
+		whoosh.PlaybackSpeed = isClosing and 1.32 or 1.15
+		whoosh.Parent = Workspace
+		whoosh:Play()
+		task.delay(2.5, function()
+			if whoosh and whoosh.Parent then
+				whoosh:Destroy()
+			end
+		end)
+	end)
+end
+
+local isGuiAnimRunning = false
+local guiAnimToken = 0
+
+local function setGuiVisible(vis)
+	guiAnimToken += 1
+	local myToken = guiAnimToken
+
+	if vis then
+		if MainFrame.Visible and not isGuiAnimRunning then
+			ToggleBtn.Text = "FFH4X [ON]"
+			return
+		end
+		isGuiAnimRunning = true
+		MainFrame.Size = UDim2.new(0, 8, 0, 8)
+		MainFrame.Position = UDim2.new(0.5, -4, 0.5, -4)
+		MainFrame.Visible = true
+		ToggleBtn.Text = "FFH4X [ON]"
+		playWhooshEffect(false)
+
+		local openTween = TweenService:Create(
+			MainFrame,
+			TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{
+				Size = FINAL_MAIN_SIZE,
+				Position = FINAL_MAIN_POS,
+			}
+		)
+		openTween:Play()
+		openTween.Completed:Connect(function()
+			if guiAnimToken == myToken then
+				MainFrame.Size = FINAL_MAIN_SIZE
+				MainFrame.Position = FINAL_MAIN_POS
+				isGuiAnimRunning = false
+			end
+		end)
+	else
+		if not MainFrame.Visible and not isGuiAnimRunning then
+			ToggleBtn.Text = "FFH4X [OFF]"
+			return
+		end
+		isGuiAnimRunning = true
+		ToggleBtn.Text = "FFH4X [OFF]"
+		playWhooshEffect(true)
+
+		local closeTween = TweenService:Create(
+			MainFrame,
+			TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{
+				Size = UDim2.new(0, 8, 0, 8),
+				Position = UDim2.new(0.5, -4, 0.5, -4),
+			}
+		)
+		closeTween:Play()
+		closeTween.Completed:Connect(function()
+			if guiAnimToken == myToken then
+				MainFrame.Visible = false
+				MainFrame.Size = UDim2.new(0, 8, 0, 8)
+				MainFrame.Position = UDim2.new(0.5, -4, 0.5, -4)
+				isGuiAnimRunning = false
+			end
+		end)
+	end
+end
+
+ToggleBtn.MouseButton1Click:Connect(function()
+	setGuiVisible(not MainFrame.Visible)
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+	setGuiVisible(false)
+end)
+
+local function playDingEffect()
+	pcall(function()
+		local ding = Instance.new("Sound")
+		ding.Name = "FFH4X_DingSFX"
+		ding.SoundId = "rbxassetid://9118823101"
+		ding.Volume = 2.8
+		ding.PlaybackSpeed = 1.18
+		ding.Parent = Workspace
+		ding:Play()
+		task.delay(3, function()
+			if ding and ding.Parent then
+				ding:Destroy()
+			end
+		end)
+	end)
+end
+
+task.spawn(function()
+	local oldBlur = Lighting:FindFirstChild("FFH4X_IntroBlur")
+	if oldBlur then oldBlur:Destroy() end
+
+	local introBlur = Instance.new("BlurEffect")
+	introBlur.Name = "FFH4X_IntroBlur"
+	introBlur.Size = 0
+	introBlur.Parent = Lighting
+
+	TweenService:Create(introBlur, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = 20
+	}):Play()
+
+	local introLayer = Instance.new("Frame")
+	introLayer.Name = "FFH4X_IntroAssembly"
+	introLayer.Size = UDim2.new(1, 0, 1, 0)
+	introLayer.BackgroundTransparency = 1
+	introLayer.ZIndex = 20
+	introLayer.Parent = ScreenGui
+
+	local function makeCornerPiece(name, sizeVec, startPos, strokeColor)
+		local p = Instance.new("Frame")
+		p.Name = name
+		p.Size = sizeVec
+		p.Position = startPos
+		p.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+		p.BackgroundTransparency = 0.08
+		p.BorderSizePixel = 0
+		p.ZIndex = 25
+		p.Parent = introLayer
+		Instance.new("UICorner", p).CornerRadius = UDim.new(0, 8)
+		local st = Instance.new("UIStroke", p)
+		st.Color = strokeColor
+		st.Thickness = 2
+		return p
+	end
+
+	local pieceSize = UDim2.new(0, 56, 0, 22)
+	local centerPos = UDim2.new(0.5, -28, 0.5, -11)
+
+	local topRight = makeCornerPiece("Corner_TopRight", pieceSize, UDim2.new(0.5, 110, 0.5, -95), Color3.fromRGB(255, 130, 30))
+	local bottomLeft = makeCornerPiece("Corner_BottomLeft", pieceSize, UDim2.new(0.5, -166, 0.5, 73), Color3.fromRGB(255, 130, 30))
+
+	local t1a = TweenService:Create(topRight, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = centerPos })
+	local t1b = TweenService:Create(bottomLeft, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = centerPos })
+	t1a:Play()
+	t1b:Play()
+	t1a.Completed:Wait()
+
+	local topLeft = makeCornerPiece("Corner_TopLeft", pieceSize, UDim2.new(0.5, -166, 0.5, -95), Color3.fromRGB(255, 195, 65))
+	local bottomRight = makeCornerPiece("Corner_BottomRight", pieceSize, UDim2.new(0.5, 110, 0.5, 73), Color3.fromRGB(255, 195, 65))
+
+	local t2a = TweenService:Create(topLeft, TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = centerPos })
+	local t2b = TweenService:Create(bottomRight, TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = centerPos })
+	t2a:Play()
+	t2b:Play()
+	t2a.Completed:Wait()
+
+	playDingEffect()
+
+	ToggleBtn.Position = centerPos
+	ToggleBtn.Size = FINAL_TOGGLE_SIZE
+	ToggleBtn.Visible = true
+
+	topRight:Destroy()
+	bottomLeft:Destroy()
+	topLeft:Destroy()
+	bottomRight:Destroy()
+
+	task.wait(0.18)
+
+	local slideLeft = TweenService:Create(ToggleBtn, TweenInfo.new(0.36, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		Position = FINAL_TOGGLE_POS
+	})
+	slideLeft:Play()
+	slideLeft.Completed:Wait()
+
+	local unblur = TweenService:Create(introBlur, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = 0
+	})
+	unblur:Play()
+	unblur.Completed:Connect(function()
+		if introBlur and introBlur.Parent then
+			introBlur:Destroy()
+		end
+	end)
+
+	if introLayer and introLayer.Parent then
+		introLayer:Destroy()
+	end
+end)
+
+local rebuildPlayerList = nil
+
+local function setActiveTab(tabName)
+	PageGeneral.Visible = (tabName == "General")
+	PageMorph.Visible = (tabName == "Morph")
+	PageVisual.Visible = (tabName == "Visual")
+	PageFling.Visible = (tabName == "Fling")
+
+	TabGeneralBtn.BackgroundColor3 = (tabName == "General") and Color3.fromRGB(255, 115, 20) or Color3.fromRGB(30, 30, 38)
+	TabGeneralBtn.TextColor3 = (tabName == "General") and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(220, 220, 230)
+
+	TabMorphBtn.BackgroundColor3 = (tabName == "Morph") and Color3.fromRGB(45, 200, 110) or Color3.fromRGB(30, 30, 38)
+	TabMorphBtn.TextColor3 = (tabName == "Morph") and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(220, 220, 230)
+
+	TabVisualBtn.BackgroundColor3 = (tabName == "Visual") and Color3.fromRGB(255, 195, 45) or Color3.fromRGB(30, 30, 38)
+	TabVisualBtn.TextColor3 = (tabName == "Visual") and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(220, 220, 230)
+
+	TabFlingBtn.BackgroundColor3 = (tabName == "Fling") and Color3.fromRGB(255, 55, 85) or Color3.fromRGB(30, 30, 38)
+	TabFlingBtn.TextColor3 = (tabName == "Fling") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 230)
+end
+
+TabGeneralBtn.MouseButton1Click:Connect(function() setActiveTab("General") end)
+TabMorphBtn.MouseButton1Click:Connect(function() setActiveTab("Morph") end)
+TabVisualBtn.MouseButton1Click:Connect(function() setActiveTab("Visual") end)
+TabFlingBtn.MouseButton1Click:Connect(function()
+	setActiveTab("Fling")
+	if rebuildPlayerList then rebuildPlayerList() end
+end)
+
+local function makeToggle(parent, text, accentColor, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -6, 0, 38)
+	btn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+	btn.TextColor3 = Color3.fromRGB(240, 240, 245)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.Text = text .. " : OFF"
+	btn.Parent = parent
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = Color3.fromRGB(55, 55, 70)
+	stroke.Thickness = 1
+
+	local active = false
+	btn.MouseButton1Click:Connect(function()
+		active = not active
+		btn.Text = text .. (active and " : ON" or " : OFF")
+		btn.BackgroundColor3 = active and accentColor or Color3.fromRGB(26, 26, 34)
+		btn.TextColor3 = active and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+		callback(active)
+	end)
+	return btn
+end
+
+local function makeNumberRow(parent, labelText, defaultVal, minVal, maxVal, onToggle, onValueChange)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+	row.Parent = parent
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+	local toggle = Instance.new("TextButton")
+	toggle.Size = UDim2.new(0.56, 0, 1, 0)
+	toggle.BackgroundColor3 = Color3.fromRGB(34, 34, 44)
+	toggle.TextColor3 = Color3.fromRGB(240, 240, 245)
+	toggle.Font = Enum.Font.GothamBold
+	toggle.TextSize = 12
+	toggle.Text = labelText .. " : OFF"
+	toggle.Parent = row
+	Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 8)
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(0.40, 0, 0.78, 0)
+	box.Position = UDim2.new(0.58, 0, 0.11, 0)
+	box.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+	box.TextColor3 = Color3.fromRGB(255, 170, 60)
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 12
+	box.Text = tostring(defaultVal)
+	box.ClearTextOnFocus = false
+	box.Parent = row
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+	local active = false
+	toggle.MouseButton1Click:Connect(function()
+		active = not active
+		toggle.Text = labelText .. (active and " : ON" or " : OFF")
+		toggle.BackgroundColor3 = active and Color3.fromRGB(255, 115, 20) or Color3.fromRGB(34, 34, 44)
+		toggle.TextColor3 = active and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+		onToggle(active)
+	end)
+
+	box.FocusLost:Connect(function()
+		local num = tonumber(box.Text) or defaultVal
+		num = math.clamp(math.floor(num), minVal, maxVal)
+		box.Text = tostring(num)
+		onValueChange(num)
+	end)
+end
+
+--------------------------------------------------
+-- หน้าต่างเครื่องคิดเลขลอยอยู่นอก GUI (โผล่จากจุดเล็กแล้วขยายใหญ่ + ลากย้ายได้ + รองรับ +, -, x, ÷, √, =)
+--------------------------------------------------
+local CalcWindow = Instance.new("Frame")
+CalcWindow.Name = "FFH4X_CalculatorWindow"
+CalcWindow.Size = UDim2.new(0, 8, 0, 8)
+CalcWindow.Position = UDim2.new(0.5, -4, 0.5, -4)
+CalcWindow.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+CalcWindow.BorderSizePixel = 0
+CalcWindow.ClipsDescendants = true
+CalcWindow.Visible = false
+CalcWindow.Active = true
+CalcWindow.Draggable = true
+CalcWindow.ZIndex = 30
+CalcWindow.Parent = ScreenGui
+Instance.new("UICorner", CalcWindow).CornerRadius = UDim.new(0, 12)
+local CalcStroke = Instance.new("UIStroke", CalcWindow)
+CalcStroke.Color = Color3.fromRGB(255, 130, 30)
+CalcStroke.Thickness = 1.6
+
+local CALC_FINAL_SIZE = UDim2.new(0, 248, 0, 326)
+local CALC_FINAL_POS = UDim2.new(0.5, 95, 0.5, -163)
+
+local CalcTopBar = Instance.new("Frame")
+CalcTopBar.Name = "CalcTopBar"
+CalcTopBar.Size = UDim2.new(1, 0, 0, 34)
+CalcTopBar.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+CalcTopBar.BorderSizePixel = 0
+CalcTopBar.ZIndex = 31
+CalcTopBar.Parent = CalcWindow
+Instance.new("UICorner", CalcTopBar).CornerRadius = UDim.new(0, 12)
+
+local CalcTitle = Instance.new("TextLabel")
+CalcTitle.Size = UDim2.new(1, -44, 1, 0)
+CalcTitle.Position = UDim2.new(0, 10, 0, 0)
+CalcTitle.BackgroundTransparency = 1
+CalcTitle.Text = "🧮 เครื่องคิดเลข"
+CalcTitle.TextColor3 = Color3.fromRGB(255, 155, 45)
+CalcTitle.Font = Enum.Font.GothamBold
+CalcTitle.TextSize = 13
+CalcTitle.TextXAlignment = Enum.TextXAlignment.Left
+CalcTitle.ZIndex = 32
+CalcTitle.Parent = CalcTopBar
+
+local CalcCloseBtn = Instance.new("TextButton")
+CalcCloseBtn.Size = UDim2.new(0, 24, 0, 24)
+CalcCloseBtn.Position = UDim2.new(1, -30, 0, 5)
+CalcCloseBtn.BackgroundColor3 = Color3.fromRGB(50, 22, 26)
+CalcCloseBtn.TextColor3 = Color3.fromRGB(255, 95, 95)
+CalcCloseBtn.Font = Enum.Font.GothamBold
+CalcCloseBtn.TextSize = 12
+CalcCloseBtn.Text = "X"
+CalcCloseBtn.ZIndex = 32
+CalcCloseBtn.Parent = CalcTopBar
+Instance.new("UICorner", CalcCloseBtn).CornerRadius = UDim.new(0, 6)
+
+local CalcDisplayBox = Instance.new("Frame")
+CalcDisplayBox.Size = UDim2.new(1, -16, 0, 58)
+CalcDisplayBox.Position = UDim2.new(0, 8, 0, 42)
+CalcDisplayBox.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+CalcDisplayBox.BorderSizePixel = 0
+CalcDisplayBox.ZIndex = 31
+CalcDisplayBox.Parent = CalcWindow
+Instance.new("UICorner", CalcDisplayBox).CornerRadius = UDim.new(0, 8)
+local CalcDispStroke = Instance.new("UIStroke", CalcDisplayBox)
+CalcDispStroke.Color = Color3.fromRGB(48, 48, 62)
+CalcDispStroke.Thickness = 1
+
+local CalcExprLabel = Instance.new("TextLabel")
+CalcExprLabel.Size = UDim2.new(1, -12, 0, 18)
+CalcExprLabel.Position = UDim2.new(0, 6, 0, 3)
+CalcExprLabel.BackgroundTransparency = 1
+CalcExprLabel.Text = ""
+CalcExprLabel.TextColor3 = Color3.fromRGB(155, 160, 175)
+CalcExprLabel.Font = Enum.Font.Gotham
+CalcExprLabel.TextSize = 11
+CalcExprLabel.TextXAlignment = Enum.TextXAlignment.Right
+CalcExprLabel.TextTruncate = Enum.TextTruncate.AtEnd
+CalcExprLabel.ZIndex = 32
+CalcExprLabel.Parent = CalcDisplayBox
+
+local CalcScreenLabel = Instance.new("TextLabel")
+CalcScreenLabel.Size = UDim2.new(1, -12, 0, 34)
+CalcScreenLabel.Position = UDim2.new(0, 6, 0, 20)
+CalcScreenLabel.BackgroundTransparency = 1
+CalcScreenLabel.Text = "0"
+CalcScreenLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+CalcScreenLabel.Font = Enum.Font.GothamBlack
+CalcScreenLabel.TextSize = 22
+CalcScreenLabel.TextXAlignment = Enum.TextXAlignment.Right
+CalcScreenLabel.TextTruncate = Enum.TextTruncate.AtEnd
+CalcScreenLabel.ZIndex = 32
+CalcScreenLabel.Parent = CalcDisplayBox
+
+local calcCurrentInput = "0"
+local calcStoredValue = nil
+local calcPendingOp = nil
+local calcJustEvaluated = false
+
+local function formatCalcNumber(num)
+	if type(num) ~= "number" or num ~= num or num == math.huge or num == -math.huge then
+		return "Error"
+	end
+	if math.abs(num) < 1e-12 then
+		num = 0
+	end
+	local rounded = math.floor(num * 1e8 + 0.5) / 1e8
+	if math.abs(rounded - math.floor(rounded)) < 1e-9 then
+		return tostring(math.floor(rounded))
+	end
+	local s = string.format("%.8f", rounded)
+	s = string.gsub(s, "0+$", "")
+	s = string.gsub(s, "%.$", "")
+	return s
+end
+
+local function refreshCalcDisplay()
+	CalcScreenLabel.Text = calcCurrentInput
+	if calcStoredValue ~= nil and calcPendingOp then
+		CalcExprLabel.Text = formatCalcNumber(calcStoredValue) .. " " .. calcPendingOp
+	else
+		CalcExprLabel.Text = ""
+	end
+end
+
+local function applyBinaryOp(a, b, op)
+	if op == "+" then
+		return a + b
+	elseif op == "-" then
+		return a - b
+	elseif op == "x" then
+		return a * b
+	elseif op == "÷" then
+		if math.abs(b) < 1e-15 then
+			return 0 / 0
+		end
+		return a / b
+	end
+	return b
+end
+
+local function pressDigitOrDot(token)
+	if calcCurrentInput == "Error" then
+		calcCurrentInput = "0"
+		calcStoredValue = nil
+		calcPendingOp = nil
+		calcJustEvaluated = false
+	end
+	if calcJustEvaluated then
+		calcCurrentInput = (token == ".") and "0." or token
+		calcJustEvaluated = false
+		refreshCalcDisplay()
+		return
+	end
+	if token == "." then
+		if not string.find(calcCurrentInput, ".", 1, true) then
+			calcCurrentInput = calcCurrentInput .. "."
+		end
+	else
+		if calcCurrentInput == "0" then
+			calcCurrentInput = token
+		else
+			if #calcCurrentInput < 14 then
+				calcCurrentInput = calcCurrentInput .. token
+			end
+		end
+	end
+	refreshCalcDisplay()
+end
+
+local function pressOperator(opSymbol)
+	if calcCurrentInput == "Error" then return end
+	local curNum = tonumber(calcCurrentInput) or 0
+	if calcStoredValue == nil then
+		calcStoredValue = curNum
+	elseif calcPendingOp and not calcJustEvaluated then
+		local res = applyBinaryOp(calcStoredValue, curNum, calcPendingOp)
+		if res ~= res or res == math.huge or res == -math.huge then
+			calcCurrentInput = "Error"
+			calcStoredValue = nil
+			calcPendingOp = nil
+			calcJustEvaluated = true
+			refreshCalcDisplay()
+			return
+		end
+		calcStoredValue = res
+		calcCurrentInput = formatCalcNumber(res)
+	end
+	calcPendingOp = opSymbol
+	calcJustEvaluated = true
+	refreshCalcDisplay()
+end
+
+local function pressSquareRoot()
+	if calcCurrentInput == "Error" then
+		calcCurrentInput = "0"
+		refreshCalcDisplay()
+		return
+	end
+	local val = tonumber(calcCurrentInput) or 0
+	if val < 0 then
+		CalcExprLabel.Text = "√(" .. formatCalcNumber(val) .. ")"
+		calcCurrentInput = "Error"
+		calcStoredValue = nil
+		calcPendingOp = nil
+		calcJustEvaluated = true
+		refreshCalcDisplay()
+		return
+	end
+	local rootVal = math.sqrt(val)
+	CalcExprLabel.Text = "√(" .. formatCalcNumber(val) .. ")"
+	calcCurrentInput = formatCalcNumber(rootVal)
+	calcJustEvaluated = true
+	CalcScreenLabel.Text = calcCurrentInput
+end
+
+local function pressEquals()
+	if calcCurrentInput == "Error" then return end
+	local curNum = tonumber(calcCurrentInput) or 0
+	if calcStoredValue ~= nil and calcPendingOp then
+		local leftStr = formatCalcNumber(calcStoredValue)
+		local rightStr = formatCalcNumber(curNum)
+		local result = applyBinaryOp(calcStoredValue, curNum, calcPendingOp)
+		CalcExprLabel.Text = leftStr .. " " .. calcPendingOp .. " " .. rightStr .. " ="
+		calcStoredValue = nil
+		calcPendingOp = nil
+		calcJustEvaluated = true
+		if result ~= result or result == math.huge or result == -math.huge then
+			calcCurrentInput = "Error"
+		else
+			calcCurrentInput = formatCalcNumber(result)
+		end
+		CalcScreenLabel.Text = calcCurrentInput
+	else
+		CalcExprLabel.Text = formatCalcNumber(curNum) .. " ="
+		calcCurrentInput = formatCalcNumber(curNum)
+		calcJustEvaluated = true
+		CalcScreenLabel.Text = calcCurrentInput
+	end
+end
+
+local function clearCalculator()
+	calcCurrentInput = "0"
+	calcStoredValue = nil
+	calcPendingOp = nil
+	calcJustEvaluated = false
+	refreshCalcDisplay()
+end
+
+local function backspaceCalculator()
+	if calcCurrentInput == "Error" or calcJustEvaluated then
+		clearCalculator()
+		return
+	end
+	if #calcCurrentInput > 1 then
+		calcCurrentInput = string.sub(calcCurrentInput, 1, #calcCurrentInput - 1)
+		if calcCurrentInput == "-" or calcCurrentInput == "" then
+			calcCurrentInput = "0"
+		end
+	else
+		calcCurrentInput = "0"
+	end
+	refreshCalcDisplay()
+end
+
+local CalcGrid = Instance.new("Frame")
+CalcGrid.Size = UDim2.new(1, -16, 0, 212)
+CalcGrid.Position = UDim2.new(0, 8, 0, 106)
+CalcGrid.BackgroundTransparency = 1
+CalcGrid.ZIndex = 31
+CalcGrid.Parent = CalcWindow
+
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.new(0.225, 0, 0.175, 0)
+gridLayout.CellPadding = UDim2.new(0.033, 0, 0.031, 0)
+gridLayout.FillDirection = Enum.FillDirection.Horizontal
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+gridLayout.Parent = CalcGrid
+
+local calcButtons = {
+	{label = "C",  kind = "clear", bg = Color3.fromRGB(65, 28, 32),  fg = Color3.fromRGB(255, 120, 120)},
+	{label = "⌫",  kind = "back",  bg = Color3.fromRGB(45, 42, 56),  fg = Color3.fromRGB(235, 235, 245)},
+	{label = "√",  kind = "sqrt",  bg = Color3.fromRGB(42, 54, 76),  fg = Color3.fromRGB(130, 215, 255)},
+	{label = "÷",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "7",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "8",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "9",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "x",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "4",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "5",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "6",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "-",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "1",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "2",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "3",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "+",  kind = "op",    bg = Color3.fromRGB(62, 44, 24),  fg = Color3.fromRGB(255, 165, 55)},
+
+	{label = "±",  kind = "sign",  bg = Color3.fromRGB(36, 36, 48),  fg = Color3.fromRGB(210, 215, 230)},
+	{label = "0",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = ".",  kind = "num",   bg = Color3.fromRGB(30, 30, 40),  fg = Color3.fromRGB(245, 245, 250)},
+	{label = "=",  kind = "eq",    bg = Color3.fromRGB(255, 115, 20), fg = Color3.fromRGB(15, 15, 15)},
+}
+
+for idx, bSpec in ipairs(calcButtons) do
+	local cBtn = Instance.new("TextButton")
+	cBtn.Name = "CalcKey_" .. tostring(idx)
+	cBtn.LayoutOrder = idx
+	cBtn.BackgroundColor3 = bSpec.bg
+	cBtn.TextColor3 = bSpec.fg
+	cBtn.Font = Enum.Font.GothamBold
+	cBtn.TextSize = (bSpec.kind == "eq" or bSpec.kind == "op" or bSpec.kind == "sqrt") and 16 or 14
+	cBtn.Text = bSpec.label
+	cBtn.ZIndex = 32
+	cBtn.Parent = CalcGrid
+	Instance.new("UICorner", cBtn).CornerRadius = UDim.new(0, 7)
+
+	cBtn.MouseButton1Click:Connect(function()
+		if bSpec.kind == "num" then
+			pressDigitOrDot(bSpec.label)
+		elseif bSpec.kind == "op" then
+			pressOperator(bSpec.label)
+		elseif bSpec.kind == "sqrt" then
+			pressSquareRoot()
+		elseif bSpec.kind == "eq" then
+			pressEquals()
+		elseif bSpec.kind == "clear" then
+			clearCalculator()
+		elseif bSpec.kind == "back" then
+			backspaceCalculator()
+		elseif bSpec.kind == "sign" then
+			if calcCurrentInput ~= "0" and calcCurrentInput ~= "Error" then
+				if string.sub(calcCurrentInput, 1, 1) == "-" then
+					calcCurrentInput = string.sub(calcCurrentInput, 2)
+				else
+					calcCurrentInput = "-" .. calcCurrentInput
+				end
+				refreshCalcDisplay()
+			end
+		end
+	end)
+end
+
+local calcAnimToken = 0
+local setCalculatorToggleState = nil
+
+local function setCalculatorVisible(vis)
+	calcAnimToken += 1
+	local myToken = calcAnimToken
+	State.CalculatorOpen = vis and true or false
+	if setCalculatorToggleState then
+		setCalculatorToggleState(State.CalculatorOpen)
+	end
+
+	if vis then
+		local startDotSize = UDim2.new(0, 8, 0, 8)
+		local startDotPos = UDim2.new(
+			CALC_FINAL_POS.X.Scale,
+			CALC_FINAL_POS.X.Offset + (CALC_FINAL_SIZE.X.Offset * 0.5) - 4,
+			CALC_FINAL_POS.Y.Scale,
+			CALC_FINAL_POS.Y.Offset + (CALC_FINAL_SIZE.Y.Offset * 0.5) - 4
+		)
+		CalcWindow.Size = startDotSize
+		CalcWindow.Position = startDotPos
+		CalcWindow.Visible = true
+		playWhooshEffect(false)
+
+		local openTw = TweenService:Create(
+			CalcWindow,
+			TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{
+				Size = CALC_FINAL_SIZE,
+				Position = CALC_FINAL_POS,
+			}
+		)
+		openTw:Play()
+		openTw.Completed:Connect(function()
+			if calcAnimToken == myToken and State.CalculatorOpen then
+				CalcWindow.Size = CALC_FINAL_SIZE
+				CalcWindow.Position = CALC_FINAL_POS
+			end
+		end)
+	else
+		local curPos = CalcWindow.Position
+		local curSz = CalcWindow.Size
+		local shrinkPos = UDim2.new(
+			curPos.X.Scale,
+			curPos.X.Offset + (curSz.X.Offset * 0.5) - 4,
+			curPos.Y.Scale,
+			curPos.Y.Offset + (curSz.Y.Offset * 0.5) - 4
+		)
+		playWhooshEffect(true)
+		local closeTw = TweenService:Create(
+			CalcWindow,
+			TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{
+				Size = UDim2.new(0, 8, 0, 8),
+				Position = shrinkPos,
+			}
+		)
+		closeTw:Play()
+		closeTw.Completed:Connect(function()
+			if calcAnimToken == myToken and not State.CalculatorOpen then
+				CalcWindow.Visible = false
+			end
+		end)
+	end
+end
+
+CalcCloseBtn.MouseButton1Click:Connect(function()
+	setCalculatorVisible(false)
+end)
+
+--------------------------------------------------
+-- ปุ่มฟังก์ชันหมวดหมู่ สคริปรวม
+--------------------------------------------------
+local function resetHoverAnchor()
+	State.HoverCFrame = nil
+end
+
+local function applyDirectionalFlight(char, hum, root, dt)
+	local cam = getCamera()
+	if not cam or not root or not hum then return end
+	local moveDir = hum.MoveDirection
+	local speed = State.SpeedEnabled and math.min(State.SpeedValue, 160) or 42
+	local lookVec = cam.CFrame.LookVector
+	local flatLook = Vector3.new(lookVec.X, 0, lookVec.Z)
+	if flatLook.Magnitude < 0.01 then
+		flatLook = root.CFrame.LookVector
+	else
+		flatLook = flatLook.Unit
+	end
+	if moveDir.Magnitude > 0.05 then
+		State.HoverCFrame = nil
+		local dir = (moveDir + Vector3.new(0, lookVec.Y * 1.35, 0))
+		dir = dir.Magnitude > 0.01 and dir.Unit or flatLook
+		local nextPos = root.Position + dir * speed * dt
+		root.CFrame = CFrame.lookAt(nextPos, nextPos + flatLook)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	else
+		if not State.HoverCFrame then
+			State.HoverCFrame = CFrame.lookAt(root.Position, root.Position + flatLook)
+		else
+			State.HoverCFrame = CFrame.lookAt(State.HoverCFrame.Position, State.HoverCFrame.Position + flatLook)
+		end
+		root.CFrame = State.HoverCFrame
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end
+
+makeToggle(PageGeneral, "บิน (ตามทิศหน้าจอ)", Color3.fromRGB(255, 115, 20), function(on)
+	State.Fly = on
+	resetHoverAnchor()
+end)
+
+makeNumberRow(PageGeneral, "วิ่งไว (1-800)", State.SpeedValue, 1, 800,
+	function(on)
+		State.SpeedEnabled = on
+		local hum = getHumanoid(getChar())
+		if hum then hum.WalkSpeed = on and State.SpeedValue or 16 end
+	end,
+	function(val)
+		State.SpeedValue = val
+		local hum = getHumanoid(getChar())
+		if hum and State.SpeedEnabled then hum.WalkSpeed = val end
+	end
+)
+
+makeNumberRow(PageGeneral, "กระโดดสูง (1-800)", State.JumpValue, 1, 800,
+	function(on)
+		State.JumpEnabled = on
+		local hum = getHumanoid(getChar())
+		if hum then
+			hum.UseJumpPower = true
+			hum.JumpPower = on and State.JumpValue or 50
+		end
+	end,
+	function(val)
+		State.JumpValue = val
+		local hum = getHumanoid(getChar())
+		if hum and State.JumpEnabled then
+			hum.UseJumpPower = true
+			hum.JumpPower = val
+		end
+	end
+)
+
+makeToggle(PageGeneral, "กระโดดไม่จำกัด", Color3.fromRGB(255, 115, 20), function(on)
+	State.InfJump = on
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	if State.InfJump then
+		local hum = getHumanoid(getChar())
+		if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
+end)
+
+makeToggle(PageGeneral, "ทะลุกำแพง", Color3.fromRGB(255, 115, 20), function(on)
+	State.Noclip = on
+	if not on then
+		local char = getChar()
+		if char then
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then part.CanCollide = true end
+			end
+		end
+	end
+end)
+
+local calcToggleBtn = Instance.new("TextButton")
+calcToggleBtn.Size = UDim2.new(1, -6, 0, 38)
+calcToggleBtn.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
+calcToggleBtn.TextColor3 = Color3.fromRGB(240, 240, 245)
+calcToggleBtn.Font = Enum.Font.GothamBold
+calcToggleBtn.TextSize = 13
+calcToggleBtn.Text = "เครื่องคิดเลข : OFF"
+calcToggleBtn.Parent = PageGeneral
+Instance.new("UICorner", calcToggleBtn).CornerRadius = UDim.new(0, 8)
+local calcBtnStroke = Instance.new("UIStroke", calcToggleBtn)
+calcBtnStroke.Color = Color3.fromRGB(55, 55, 70)
+calcBtnStroke.Thickness = 1
+
+setCalculatorToggleState = function(isOn)
+	calcToggleBtn.Text = "เครื่องคิดเลข" .. (isOn and " : ON" or " : OFF")
+	calcToggleBtn.BackgroundColor3 = isOn and Color3.fromRGB(255, 145, 35) or Color3.fromRGB(26, 26, 34)
+	calcToggleBtn.TextColor3 = isOn and Color3.fromRGB(15, 15, 15) or Color3.fromRGB(240, 240, 245)
+end
+
+calcToggleBtn.MouseButton1Click:Connect(function()
+	setCalculatorVisible(not State.CalculatorOpen)
+end)
+
+makeToggle(PageGeneral, "ซูมได้ไม่จำกัด", Color3.fromRGB(255, 115, 20), function(on)
+	State.UnlimitedZoom = on
+	pcall(function()
+		player.CameraMaxZoomDistance = on and 100000 or 400
+		player.CameraMinZoomDistance = 0.5
+		local cam = getCamera()
+		if cam then
+			cam.CameraMaxZoomDistance = on and 100000 or 400
+			cam.CameraMinZoomDistance = 0.5
+		end
+	end)
+end)
+
+RunService.RenderStepped:Connect(function(dt)
+	local char = getChar()
+	local hum = getHumanoid(char)
+	local root = getRoot(char)
+	if char and hum and root then
+		if State.SpeedEnabled and hum.WalkSpeed ~= State.SpeedValue then
+			hum.WalkSpeed = State.SpeedValue
+		end
+		if State.JumpEnabled then
+			hum.UseJumpPower = true
+			if hum.JumpPower ~= State.JumpValue then
+				hum.JumpPower = State.JumpValue
+			end
+		end
+		if State.Noclip then
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then part.CanCollide = false end
+			end
+		end
+		if State.Fly and not State.IsTransforming then
+			applyDirectionalFlight(char, hum, root, dt)
+		end
+	end
+end)
